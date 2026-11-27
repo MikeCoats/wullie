@@ -89,8 +89,8 @@ pub const SECTIONS: &[Section] = &[
                 "Ignore files and hidden directories are respected, and build and vendor \
                  directories such as target/ and node_modules/ are skipped. Symbolic links \
                  inside PATH, to manifests or directories, are skipped too. Dependencies on \
-                 private registries, local paths, git repositories, URLs and workspaces are \
-                 not checked.",
+                 private registries, local paths, git repositories, URLs and workspaces, and \
+                 npm peer dependencies, are not checked.",
             ),
         ],
     },

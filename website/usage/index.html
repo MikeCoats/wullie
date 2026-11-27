@@ -9,7 +9,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Using Wullie</title>
     <meta name="description" content="How to run Wullie, apply its diff, and use it in CI.">
-    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/styles.css?v=@VERSION@">
 </head>
 <body>
     <header>
@@ -86,8 +86,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
                 of date.
             </p>
             <p>
-                Every kind of dependency is checked: normal, development, build
-                and optional dependencies alike. Yanked releases, deprecated npm
+                Every kind of dependency you install is checked: normal,
+                development, build and optional dependencies alike. Yanked releases, deprecated npm
                 versions and pre-releases are never suggested, unless a
                 requirement already asks for a pre-release.
             </p>

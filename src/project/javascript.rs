@@ -77,8 +77,6 @@ struct PackageJsonFields {
     dev_dependencies: IndexMap<String, String>,
     #[serde(default)]
     optional_dependencies: IndexMap<String, String>,
-    #[serde(default)]
-    peer_dependencies: IndexMap<String, String>,
 }
 
 struct PackageJson(PackageJsonFields);
@@ -110,12 +108,7 @@ impl<'de> Deserialize<'de> for PackageJson {
 }
 
 /// The `package.json` fields holding dependencies.
-const FIELDS: &[&str] = &[
-    "dependencies",
-    "devDependencies",
-    "optionalDependencies",
-    "peerDependencies",
-];
+const FIELDS: &[&str] = &["dependencies", "devDependencies", "optionalDependencies"];
 
 /// Parses registry dependencies from the supported `package.json` fields.
 pub(super) fn dependencies(contents: &str) -> Result<Vec<Dependency>, ParseError> {
@@ -127,7 +120,6 @@ pub(super) fn dependencies(contents: &str) -> Result<Vec<Dependency>, ParseError
         &document.0.dependencies,
         &document.0.dev_dependencies,
         &document.0.optional_dependencies,
-        &document.0.peer_dependencies,
     ] {
         for (name, requirement) in entries {
             if let Some(dependency) = parse_requirement(name, requirement) {
@@ -384,8 +376,6 @@ mod tests {
                 Dependency::new("dep-a", "*"),
                 Dependency::new("dev", ""),
                 Dependency::new("optional", "latest"),
-                Dependency::new("peer-b", "^2"),
-                Dependency::new("peer-a", "~1"),
             ]
         );
     }
@@ -628,8 +618,7 @@ mod tests {
   "name": "example",
   "dependencies": {"dep": "^1.2", "tagged": "latest"},
   "devDependencies": {"dev": "~2.0.0"},
-  "optionalDependencies": {"optional": "*"},
-  "peerDependencies": {"peer": ">=3 <4"}
+  "optionalDependencies": {"optional": "*"}
 }
 "#;
         let updates = [
@@ -637,7 +626,6 @@ mod tests {
             update("tagged", "latest", "4.0.0"),
             update("dev", "~2.0.0", "2.1.0"),
             update("optional", "*", "5.0.0"),
-            update("peer", ">=3 <4", "3.5.0"),
         ];
 
         assert_eq!(
@@ -646,10 +634,25 @@ mod tests {
   "name": "example",
   "dependencies": {"dep": "1.9.0", "tagged": "4.0.0"},
   "devDependencies": {"dev": "2.1.0"},
-  "optionalDependencies": {"optional": "5.0.0"},
-  "peerDependencies": {"peer": "3.5.0"}
+  "optionalDependencies": {"optional": "5.0.0"}
 }
 "#
+        );
+    }
+
+    #[test]
+    fn leaves_peer_dependencies_alone() {
+        // A library usually lists the same requirement as a dev dependency,
+        // which is pinned, and as a peer dependency, which isn't.
+        let contents = r#"{"devDependencies": {"react": "^18"}, "peerDependencies": {"react": "^18", "peer-only": "^2", "odd": 3}}"#;
+
+        assert_eq!(
+            dependencies(contents).unwrap(),
+            vec![Dependency::new("react", "^18")]
+        );
+        assert_eq!(
+            pin(contents, &[update("react", "^18", "19.3.1")]).unwrap(),
+            r#"{"devDependencies": {"react": "19.3.1"}, "peerDependencies": {"react": "^18", "peer-only": "^2", "odd": 3}}"#
         );
     }
 
