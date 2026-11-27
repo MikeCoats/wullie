@@ -47,6 +47,11 @@ const MAX_ATTEMPTS: u32 = 3;
 /// anything more during this run; its lookups fail with that wait instead.
 const MAX_WAIT: Duration = Duration::from_secs(10);
 
+/// The longest `Retry-After` taken at its word. Anything longer is treated as
+/// this long: it is far beyond [`MAX_WAIT`] either way, and a bounded wait
+/// can't overflow when added to the current time.
+const MAX_RETRY_AFTER: Duration = Duration::from_hours(24);
+
 use crate::project::Ecosystem;
 
 /// A published release and whether its registry has yanked it.
@@ -379,14 +384,17 @@ fn backoff(attempt: u32) -> Duration {
 ///
 /// The header is either a number of seconds or an HTTP date, which is in the
 /// past or present when there is nothing to wait for. A value in neither form
-/// is ignored, and the usual [`backoff`] applies.
+/// is ignored, and the usual [`backoff`] applies. Waits are capped at
+/// [`MAX_RETRY_AFTER`].
 fn parse_retry_after(value: &str, now: SystemTime) -> Option<Duration> {
     let value = value.trim();
-    if let Ok(seconds) = value.parse() {
-        return Some(Duration::from_secs(seconds));
-    }
-    let date = parse_http_date(value)?;
-    Some(date.duration_since(now).unwrap_or(Duration::ZERO))
+    let wait = if let Ok(seconds) = value.parse() {
+        Duration::from_secs(seconds)
+    } else {
+        let date = parse_http_date(value)?;
+        date.duration_since(now).unwrap_or(Duration::ZERO)
+    };
+    Some(wait.min(MAX_RETRY_AFTER))
 }
 
 /// Parses an HTTP date in the IMF-fixdate form every server must send, such
@@ -409,10 +417,13 @@ fn parse_http_date(value: &str) -> Option<SystemTime> {
     if parts.next()? != "GMT"
         || parts.next().is_some()
         || time.next().is_some()
+        // The year is four digits, which also keeps the sums below from
+        // overflowing.
+        || !(0..=9999).contains(&year)
         || !(1..=31).contains(&day)
-        || hour > 23
-        || minute > 59
-        || second > 60
+        || !(0..=23).contains(&hour)
+        || !(0..=59).contains(&minute)
+        || !(0..=60).contains(&second)
     {
         return None;
     }
@@ -540,8 +551,8 @@ mod tests {
     use crate::project::Ecosystem;
 
     use super::{
-        Cache, HttpRegistry, MAX_AGE, READ_TIMEOUT, Registry, Release, SkipReason, accept, backoff,
-        index_path, is_unreachable, parse_http_date, parse_retry_after, url,
+        Cache, HttpRegistry, MAX_AGE, MAX_RETRY_AFTER, READ_TIMEOUT, Registry, Release, SkipReason,
+        accept, backoff, index_path, is_unreachable, parse_http_date, parse_retry_after, url,
     };
 
     /// Serves `responses` on a local port, one per connection in order,
@@ -750,6 +761,36 @@ mod tests {
     }
 
     #[test]
+    fn caps_a_huge_retry_after() {
+        let now = UNIX_EPOCH + Duration::from_secs(784_111_777);
+
+        for huge in ["18446744073709551615", "Fri, 31 Dec 9999 23:59:59 GMT"] {
+            assert_eq!(
+                parse_retry_after(huge, now),
+                Some(MAX_RETRY_AFTER),
+                "{huge}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_huge_retry_after_fails_the_lookup_instead_of_panicking() {
+        let (url, requests) = serve(vec![response(
+            "429 Too Many Requests",
+            "Retry-After: 18446744073709551615\r\n",
+            b"",
+        )]);
+
+        let error = local_registry().fetch(&url, None).unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "registry asked not to be sent requests for another 86400 seconds"
+        );
+        assert_eq!(requests.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
     fn parses_imf_fixdates() {
         assert_eq!(
             parse_http_date("Sun, 06 Nov 1994 08:49:37 GMT"),
@@ -768,6 +809,8 @@ mod tests {
             "Sun, 06 Foo 1994 08:49:37 GMT",
             "Sun, 32 Nov 1994 08:49:37 GMT",
             "Sun, 06 Nov 1994 24:00:00 GMT",
+            "Sun, 06 Nov 99999999999999 08:49:37 GMT",
+            "Sun, 06 Nov 1994 -1:00:00 GMT",
             "Sunday, 06-Nov-94 08:49:37 GMT",
             "Sun Nov  6 08:49:37 1994",
         ] {
