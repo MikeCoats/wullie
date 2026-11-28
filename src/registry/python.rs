@@ -118,11 +118,11 @@ pub(super) fn parse_index(body: &str) -> Result<Vec<Release>, RegistryError> {
         .collect())
 }
 
+/// The version in the name of a file that pip or uv can install: a wheel or
+/// a source archive. Anything else, such as an egg or a Windows installer,
+/// gives `None`, so a release with only those files counts as yanked.
 fn version_from_filename(filename: &str) -> Option<&str> {
-    if let Some(stem) = filename
-        .strip_suffix(".whl")
-        .or_else(|| filename.strip_suffix(".egg"))
-    {
+    if let Some(stem) = filename.strip_suffix(".whl") {
         return stem.split('-').nth(1);
     }
 
@@ -180,6 +180,7 @@ mod tests {
                         {"filename": "foo-1.2.zip", "yanked": false},
                         {"filename": "foo-bar-1.4.tar.gz"},
                         {"filename": "foo-1.5-py3.egg"},
+                        {"filename": "foo-1.5.win32.exe"},
                         {"filename": "malformed.zip"}
                     ]
                 }"#
@@ -206,9 +207,11 @@ mod tests {
                     version: "1.4".to_owned(),
                     yanked: false,
                 },
+                // Only an egg and a Windows installer, which pip and uv
+                // can't install.
                 Release {
                     version: "1.5".to_owned(),
-                    yanked: false,
+                    yanked: true,
                 },
                 Release {
                     version: "1.6".to_owned(),
