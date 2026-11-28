@@ -57,7 +57,9 @@ site:
     # Show the apt setup script on its page, exactly as it's served.
     sed -e 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' -e '1s/^/<pre><code>/' -e '$s|$|</code></pre>|' \
         website/apt/setup.sh > target/setup.sh.html
-    sed -i -e '/^@SETUP_SH@$/{r target/setup.sh.html' -e 'd}' target/site/apt/index.html
+    sed -i -e '/^[[:space:]]*@SETUP_SH@[[:space:]]*$/{r target/setup.sh.html' -e 'd}' target/site/apt/index.html
+    # Fail rather than publish a page with a placeholder still in it.
+    if grep -rn --include='*.html' -e '@VERSION@' -e '@SETUP_SH@' target/site; then echo "error: placeholders left in target/site" >&2; exit 1; fi
 
 # Build the signed apt repository in target/site/apt/ from the release's packages
 apt: site
