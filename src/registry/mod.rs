@@ -10,12 +10,11 @@ mod rust;
 
 pub(crate) use cache::{Cache, CacheError, MAX_AGE};
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::error::Error;
 use std::io;
 use std::path::PathBuf;
-use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -112,7 +111,7 @@ fn parse_index(ecosystem: Ecosystem, body: &str) -> Result<Vec<Release>, Registr
 pub(crate) struct HttpRegistry {
     agent: ureq::Agent,
     cache: Option<Cache>,
-    cache_write_error: OnceLock<CacheError>,
+    cache_write_error: OnceCell<CacheError>,
     /// What this run has learned about each registry, by host.
     hosts: RefCell<HashMap<String, HostState>>,
 }
@@ -144,7 +143,7 @@ impl HttpRegistry {
         Self {
             agent: config.into(),
             cache,
-            cache_write_error: OnceLock::new(),
+            cache_write_error: OnceCell::new(),
             hosts: RefCell::default(),
         }
     }
@@ -531,12 +530,12 @@ impl RegistryError {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
+    use std::cell::{OnceCell, RefCell};
     use std::error::Error;
     use std::net::TcpListener;
     use std::path::Path;
+    use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::{Arc, OnceLock};
     use std::time::{Duration, Instant, UNIX_EPOCH};
 
     use tempfile::TempDir;
@@ -593,7 +592,7 @@ mod tests {
                 .build()
                 .into(),
             cache: None,
-            cache_write_error: OnceLock::new(),
+            cache_write_error: OnceCell::new(),
             hosts: RefCell::default(),
         }
     }
@@ -948,7 +947,7 @@ mod tests {
                 .build()
                 .into(),
             cache: Some(cache),
-            cache_write_error: OnceLock::new(),
+            cache_write_error: OnceCell::new(),
             hosts: RefCell::default(),
         };
 
