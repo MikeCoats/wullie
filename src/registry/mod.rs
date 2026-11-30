@@ -52,16 +52,7 @@ const MAX_WAIT: Duration = Duration::from_secs(10);
 /// can't overflow when added to the current time.
 const MAX_RETRY_AFTER: Duration = Duration::from_hours(24);
 
-use crate::ecosystem::Ecosystem;
-
-/// A published release and whether its registry has yanked it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Release {
-    /// The release version as reported by its registry.
-    pub version: String,
-    /// Whether the release has been yanked.
-    pub yanked: bool,
-}
+use crate::ecosystem::{Ecosystem, Release};
 
 /// A source of published releases for an ecosystem.
 pub(crate) trait Registry {
@@ -548,11 +539,11 @@ mod tests {
 
     use tempfile::TempDir;
 
-    use crate::ecosystem::Ecosystem;
+    use crate::ecosystem::{Ecosystem, Release};
 
     use super::{
-        Cache, HttpRegistry, MAX_AGE, MAX_RETRY_AFTER, READ_TIMEOUT, Registry, Release, SkipReason,
-        accept, backoff, index_path, is_unreachable, parse_http_date, parse_retry_after, url,
+        Cache, HttpRegistry, MAX_AGE, MAX_RETRY_AFTER, READ_TIMEOUT, Registry, SkipReason, accept,
+        backoff, index_path, is_unreachable, parse_http_date, parse_retry_after, url,
     };
 
     /// Serves `responses` on a local port, one per connection in order,

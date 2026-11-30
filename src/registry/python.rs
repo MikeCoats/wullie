@@ -9,7 +9,8 @@ use serde::Deserialize;
 
 use crate::ecosystem::Ecosystem;
 
-use super::{RegistryError, Release};
+use super::RegistryError;
+use crate::ecosystem::Release;
 
 /// The PyPI Simple API endpoint.
 pub(super) const INDEX_URL: &str = "https://pypi.org/simple";
@@ -134,7 +135,7 @@ fn version_from_filename(filename: &str) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use crate::registry::Release;
+    use crate::ecosystem::Release;
 
     use super::{index_path, parse_index, url};
 

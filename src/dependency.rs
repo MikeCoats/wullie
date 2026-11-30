@@ -8,26 +8,8 @@ use std::collections::HashSet;
 use std::io;
 use std::path::PathBuf;
 
+use crate::ecosystem::{Dependency, ParseError};
 use crate::project::Project;
-
-/// A dependency with a version requirement, regardless of optionality or ecosystem-specific category.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Dependency {
-    /// The dependency's package name, which may differ from its manifest key when renamed.
-    pub name: String,
-    /// The version requirement exactly as written in the manifest.
-    pub requirement: String,
-}
-
-impl Dependency {
-    /// Creates a dependency from its package name and manifest requirement.
-    pub(crate) fn new(name: impl Into<String>, requirement: impl Into<String>) -> Self {
-        Self {
-            name: name.into(),
-            requirement: requirement.into(),
-        }
-    }
-}
 
 /// A project and the dependencies declared in its manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -103,47 +85,6 @@ pub(crate) fn find_dependencies(projects: &[Project]) -> DependencyFindings {
     findings
 }
 
-/// An error parsing a dependency manifest.
-#[derive(Debug, thiserror::Error)]
-#[error(transparent)]
-pub(crate) struct ParseError(ParseErrorKind);
-
-#[derive(Debug, thiserror::Error)]
-enum ParseErrorKind {
-    #[error(transparent)]
-    Toml(toml_edit::TomlError),
-    #[error(transparent)]
-    Json(serde_json::Error),
-    #[error("`{field}` must be {expected}")]
-    InvalidField {
-        field: String,
-        expected: &'static str,
-    },
-    #[error("dependency `{0}` has no version, path, git, or workspace source")]
-    MissingSource(String),
-}
-
-impl ParseError {
-    pub(crate) fn toml(source: toml_edit::TomlError) -> Self {
-        Self(ParseErrorKind::Toml(source))
-    }
-
-    pub(crate) fn json(source: serde_json::Error) -> Self {
-        Self(ParseErrorKind::Json(source))
-    }
-
-    pub(crate) fn invalid_field(field: impl Into<String>, expected: &'static str) -> Self {
-        Self(ParseErrorKind::InvalidField {
-            field: field.into(),
-            expected,
-        })
-    }
-
-    pub(crate) fn missing_source(name: &str) -> Self {
-        Self(ParseErrorKind::MissingSource(name.to_owned()))
-    }
-}
-
 fn dedup(dependencies: Vec<Dependency>) -> Vec<Dependency> {
     let mut seen = HashSet::new();
 
@@ -155,18 +96,15 @@ fn dedup(dependencies: Vec<Dependency>) -> Vec<Dependency> {
 
 #[cfg(test)]
 mod tests {
-    use std::error::Error as StdError;
     use std::fs;
     use std::path::Path;
 
     use tempfile::TempDir;
 
-    use crate::ecosystem::Ecosystem;
+    use crate::ecosystem::{Dependency, Ecosystem};
     use crate::project::Project;
 
-    use super::{
-        Dependency, ManifestError, ParseError, ProjectDependencies, dedup, find_dependencies,
-    };
+    use super::{ManifestError, ProjectDependencies, dedup, find_dependencies};
 
     fn project(ecosystem: Ecosystem, manifest: &Path) -> Project {
         Project::new(ecosystem, manifest.to_path_buf())
@@ -190,27 +128,6 @@ mod tests {
                 dependency("other", "1"),
                 dependency("serde", "2"),
             ]
-        );
-    }
-
-    #[test]
-    fn parse_error_preserves_display_and_source() {
-        let inner = "[broken".parse::<toml_edit::DocumentMut>().unwrap_err();
-        let display = inner.to_string();
-        let source = StdError::source(&inner).map(ToString::to_string);
-        let error = ParseError::toml(inner);
-
-        assert_eq!(error.to_string(), display);
-        assert_eq!(StdError::source(&error).map(ToString::to_string), source);
-    }
-
-    #[test]
-    fn invalid_field_error_describes_the_expected_shape() {
-        let error = ParseError::invalid_field("dependencies.example", "a string or table");
-
-        assert_eq!(
-            error.to_string(),
-            "`dependencies.example` must be a string or table"
         );
     }
 

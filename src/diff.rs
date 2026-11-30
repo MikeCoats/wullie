@@ -10,7 +10,7 @@ use std::path::{Component, Path, PathBuf};
 
 use similar::TextDiff;
 
-use crate::dependency::ParseError;
+use crate::ecosystem::ParseError;
 use crate::update::ProjectUpdates;
 
 /// Errors while reading or parsing a manifest for diff generation.
@@ -177,10 +177,9 @@ mod tests {
 
     use tempfile::TempDir;
 
-    use crate::dependency::Dependency;
-    use crate::ecosystem::Ecosystem;
+    use crate::ecosystem::{Dependency, Ecosystem, Outdated, Update};
     use crate::project::Project;
-    use crate::update::{Outdated, ProjectUpdates, Update};
+    use crate::update::ProjectUpdates;
 
     use super::{DiffError, header_name, manifest_diffs, unified_diff};
 

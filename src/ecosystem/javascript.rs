@@ -12,9 +12,7 @@ use serde::de::{DeserializeOwned, Error as _, IgnoredAny, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
 use super::split_bom;
-use crate::dependency::{Dependency, ParseError};
-use crate::registry::Release;
-use crate::update::{self, CompareError, Outdated, Update};
+use super::{CompareError, Dependency, Outdated, ParseError, Release, Update};
 
 /// Directories holding installed dependencies rather than projects.
 /// Every directory with one of these names is pruned, including ones in
@@ -44,14 +42,14 @@ pub(super) fn outdated(
         Err(_) if is_dist_tag(requirement) => Range::any(),
         Err(source) => return Err(CompareError::invalid_javascript_requirement(source)),
     };
-    let versions = update::published(releases, |version| Version::parse(version).ok());
+    let versions = super::published(releases, |version| Version::parse(version).ok());
     // npm ranges only match a pre-release when one of their comparators names
     // a pre-release of the same version, so a matching pre-release means the
     // requirement names one.
     let includes_prereleases = versions
         .iter()
         .any(|(version, _)| version.is_prerelease() && range.satisfies(version));
-    update::outdated(
+    super::outdated(
         &versions,
         |version| range.satisfies(version),
         |version| includes_prereleases || !version.is_prerelease(),
@@ -317,9 +315,7 @@ fn is_non_registry_requirement(requirement: &str) -> bool {
 mod tests {
     use std::ffi::OsStr;
 
-    use crate::dependency::Dependency;
-    use crate::registry::Release;
-    use crate::update::{Outdated, Update};
+    use crate::ecosystem::{Dependency, Outdated, Release, Update};
 
     use super::{dependencies, is_manifest, outdated, parse_requirement, pin};
 

@@ -7,28 +7,10 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use crate::dependency::{Dependency, ProjectDependencies};
-use crate::ecosystem::Ecosystem;
+use crate::dependency::ProjectDependencies;
+use crate::ecosystem::{CompareError, Ecosystem, Release, Update};
 use crate::project::Project;
-use crate::registry::{Registry, RegistryError, Release, SkipReason};
-
-/// The lowest matching and newest release when a requirement is out of date.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Outdated {
-    /// The lowest published non-yanked release matching the requirement.
-    pub lowest: String,
-    /// The newest published non-yanked release.
-    pub latest: String,
-}
-
-/// A dependency found to be out of date.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Update {
-    /// The dependency as declared in its manifest.
-    pub dependency: Dependency,
-    /// The releases that make it out of date.
-    pub versions: Outdated,
-}
+use crate::registry::{Registry, RegistryError, SkipReason};
 
 /// Outdated dependencies belonging to one project.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -186,95 +168,18 @@ fn count_skipped(
     }
 }
 
-/// Parses the version of every non-yanked release with `parse`, keeping the
-/// registry's own spelling alongside, and skipping versions it can't parse.
-pub(crate) fn published<V>(
-    releases: &[Release],
-    parse: impl Fn(&str) -> Option<V>,
-) -> Vec<(V, &str)> {
-    releases
-        .iter()
-        .filter(|release| !release.yanked)
-        .filter_map(|release| Some((parse(&release.version)?, release.version.as_str())))
-        .collect()
-}
-
-/// Compares the lowest of `versions` matching a requirement with the newest
-/// one that may count as the latest release.
-///
-/// This is the rule each ecosystem shares; they differ only in how they parse
-/// versions and requirements, and in which pre-releases they consider.
-pub(crate) fn outdated<V: Ord>(
-    versions: &[(V, &str)],
-    matches: impl Fn(&V) -> bool,
-    may_be_latest: impl Fn(&V) -> bool,
-) -> Result<Option<Outdated>, CompareError> {
-    let lowest = versions
-        .iter()
-        .filter(|(version, _)| matches(version))
-        .min_by(|(left, _), (right, _)| left.cmp(right))
-        .ok_or_else(CompareError::no_matching_release)?;
-    let latest = versions
-        .iter()
-        .filter(|(version, _)| may_be_latest(version))
-        .max_by(|(left, _), (right, _)| left.cmp(right))
-        .ok_or_else(CompareError::no_matching_release)?;
-
-    Ok((lowest.0 < latest.0).then(|| Outdated {
-        lowest: lowest.1.to_owned(),
-        latest: latest.1.to_owned(),
-    }))
-}
-
-/// An error comparing a requirement with published releases.
-#[derive(Debug, thiserror::Error)]
-#[error(transparent)]
-pub(crate) struct CompareError(CompareErrorKind);
-
-#[derive(Debug, thiserror::Error)]
-enum CompareErrorKind {
-    #[error("invalid version requirement")]
-    InvalidRequirement(#[source] semver::Error),
-    #[error("invalid version requirement")]
-    InvalidPythonRequirement(#[source] pep440_rs::VersionSpecifiersParseError),
-    #[error("invalid version requirement")]
-    InvalidJavaScriptRequirement(#[source] nodejs_semver::SemverError),
-    #[error("no non-yanked release matches the requirement")]
-    NoMatchingRelease,
-}
-
-impl CompareError {
-    pub(crate) fn invalid_requirement(source: semver::Error) -> Self {
-        Self(CompareErrorKind::InvalidRequirement(source))
-    }
-
-    pub(crate) fn invalid_python_requirement(
-        source: pep440_rs::VersionSpecifiersParseError,
-    ) -> Self {
-        Self(CompareErrorKind::InvalidPythonRequirement(source))
-    }
-
-    pub(crate) fn invalid_javascript_requirement(source: nodejs_semver::SemverError) -> Self {
-        Self(CompareErrorKind::InvalidJavaScriptRequirement(source))
-    }
-
-    pub(crate) fn no_matching_release() -> Self {
-        Self(CompareErrorKind::NoMatchingRelease)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
 
-    use crate::dependency::{Dependency, ProjectDependencies};
-    use crate::ecosystem::Ecosystem;
+    use crate::dependency::ProjectDependencies;
+    use crate::ecosystem::{Dependency, Ecosystem, Outdated, Release, Update};
     use crate::project::Project;
-    use crate::registry::{Registry, RegistryError, Release, SkipReason};
+    use crate::registry::{Registry, RegistryError, SkipReason};
 
-    use super::{Outdated, ProjectUpdates, Update, UpdateError, find_updates};
+    use super::{ProjectUpdates, UpdateError, find_updates};
 
     #[derive(Default)]
     struct FakeRegistry {

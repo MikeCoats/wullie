@@ -3,7 +3,8 @@
 
 use serde::Deserialize;
 
-use super::{RegistryError, Release};
+use super::RegistryError;
+use crate::ecosystem::Release;
 
 /// The crates.io sparse index, the endpoint Cargo itself uses.
 pub(super) const INDEX_URL: &str = "https://index.crates.io";
@@ -67,7 +68,8 @@ pub(super) fn parse_index(body: &str) -> Result<Vec<Release>, RegistryError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Release, index_path, parse_index};
+    use super::{index_path, parse_index};
+    use crate::ecosystem::Release;
 
     #[test]
     fn builds_crates_io_sparse_index_paths() {

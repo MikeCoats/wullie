@@ -7,9 +7,7 @@ use semver::{Version, VersionReq};
 use toml_edit::{DocumentMut, Item, Value};
 
 use super::restore_layout;
-use crate::dependency::{Dependency, ParseError};
-use crate::registry::Release;
-use crate::update::{self, CompareError, Outdated, Update};
+use super::{CompareError, Dependency, Outdated, ParseError, Release, Update};
 
 /// Cargo's build output directory. Every directory with this name is pruned,
 /// including ones in non-Rust trees.
@@ -35,8 +33,8 @@ pub(super) fn outdated(
         .comparators
         .iter()
         .any(|comparator| !comparator.pre.is_empty());
-    let versions = update::published(releases, |version| Version::parse(version).ok());
-    update::outdated(
+    let versions = super::published(releases, |version| Version::parse(version).ok());
+    super::outdated(
         &versions,
         |version| requirement.matches(version),
         |version| includes_prereleases || version.pre.is_empty(),
@@ -247,9 +245,7 @@ fn parse_dependency(
 mod tests {
     use std::ffi::OsStr;
 
-    use crate::dependency::Dependency;
-    use crate::registry::Release;
-    use crate::update::{Outdated, Update};
+    use crate::ecosystem::{Dependency, Outdated, Release, Update};
 
     use super::{dependencies, is_manifest, outdated, pin};
 

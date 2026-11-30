@@ -8,9 +8,7 @@ use pep440_rs::{Version, VersionSpecifiers};
 use toml_edit::{DocumentMut, Item};
 
 use super::restore_layout;
-use crate::dependency::{Dependency, ParseError};
-use crate::registry::Release;
-use crate::update::{self, CompareError, Outdated, Update};
+use super::{CompareError, Dependency, Outdated, ParseError, Release, Update};
 
 /// Directories holding installed or cached Python code rather than projects.
 /// Every directory with one of these names is pruned, including ones in
@@ -59,11 +57,11 @@ pub(super) fn outdated(
     let includes_prereleases = specifiers
         .iter()
         .any(pep440_rs::VersionSpecifier::any_prerelease);
-    let mut versions = update::published(releases, |version| Version::from_str(version).ok());
+    let mut versions = super::published(releases, |version| Version::from_str(version).ok());
     // Pre-releases the requirement doesn't ask for are dropped before
     // matching, so they can't be the lowest matching release either.
     versions.retain(|(version, _)| includes_prereleases || !version.any_prerelease());
-    update::outdated(&versions, |version| specifiers.contains(version), |_| true)
+    super::outdated(&versions, |version| specifiers.contains(version), |_| true)
 }
 
 /// Parses Python dependency requirements from PEP 621 and PEP 735 tables.
@@ -268,9 +266,7 @@ fn parse_requirement(requirement: &str) -> Option<ParsedRequirement> {
 mod tests {
     use std::ffi::OsStr;
 
-    use crate::dependency::Dependency;
-    use crate::registry::Release;
-    use crate::update::{Outdated, Update};
+    use crate::ecosystem::{Dependency, Outdated, Release, Update};
 
     use super::{dependencies, is_manifest, normalize_name, outdated, parse_requirement, pin};
 

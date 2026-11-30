@@ -6,7 +6,8 @@ use serde::Deserialize;
 
 use crate::ecosystem::Ecosystem;
 
-use super::{RegistryError, Release};
+use super::RegistryError;
+use crate::ecosystem::Release;
 
 /// The public npm registry, the endpoint npm itself uses.
 pub(super) const INDEX_URL: &str = "https://registry.npmjs.org";
@@ -97,7 +98,7 @@ pub(super) fn parse_index(body: &str) -> Result<Vec<Release>, RegistryError> {
 
 #[cfg(test)]
 mod tests {
-    use crate::registry::Release;
+    use crate::ecosystem::Release;
 
     use super::{index_path, parse_index, url};
 
