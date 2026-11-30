@@ -46,7 +46,9 @@ const TABLES: &[&str] = &["dependencies", "dev-dependencies", "build-dependencie
 
 /// Parses Cargo dependency requirements from a manifest.
 pub(super) fn dependencies(contents: &str) -> Result<Vec<Dependency>, ParseError> {
-    let document = contents.parse::<DocumentMut>().map_err(ParseError::toml)?;
+    let document = contents
+        .parse::<DocumentMut>()
+        .map_err(ParseError::syntax)?;
     let mut dependencies = Vec::new();
 
     for (label, item) in dependency_tables(&document)? {
@@ -65,7 +67,9 @@ pub(super) fn dependencies(contents: &str) -> Result<Vec<Dependency>, ParseError
 
 /// Pins matching Cargo dependencies to their selected release versions.
 pub(super) fn pin(contents: &str, updates: &[Update]) -> Result<String, ParseError> {
-    let mut document = contents.parse::<DocumentMut>().map_err(ParseError::toml)?;
+    let mut document = contents
+        .parse::<DocumentMut>()
+        .map_err(ParseError::syntax)?;
 
     for (name, item) in document.iter_mut() {
         if TABLES.contains(&name.get()) {

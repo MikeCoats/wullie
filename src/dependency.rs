@@ -5,11 +5,9 @@
 //! declared dependencies and their version requirements.
 
 use std::collections::HashSet;
-use std::io;
-use std::path::PathBuf;
 
-use crate::ecosystem::{Dependency, ParseError};
-use crate::project::Project;
+use crate::ecosystem::Dependency;
+use crate::project::{ManifestError, Project};
 
 /// A project and the dependencies declared in its manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,46 +27,25 @@ pub(crate) struct DependencyFindings {
     pub errors: Vec<ManifestError>,
 }
 
-/// An error reading or parsing a project manifest.
-#[derive(Debug, thiserror::Error)]
-pub(crate) enum ManifestError {
-    /// A project manifest could not be read.
-    #[error("cannot read {}", path.display())]
-    Read {
-        /// The manifest that could not be read.
-        path: PathBuf,
-        /// The underlying I/O error.
-        #[source]
-        source: io::Error,
-    },
-    /// A project manifest could not be parsed.
-    #[error("cannot parse {}", path.display())]
-    Parse {
-        /// The manifest that could not be parsed.
-        path: PathBuf,
-        /// The underlying parse error.
-        #[source]
-        source: ParseError,
-    },
-}
-
 /// Reads and parses each project's manifest, preserving the input order.
 pub(crate) fn find_dependencies(projects: &[Project]) -> DependencyFindings {
     let mut findings = DependencyFindings::default();
 
     for project in projects {
-        let path = project.manifest().to_path_buf();
         let contents = match project.read_manifest() {
             Ok(contents) => contents,
-            Err(source) => {
-                findings.errors.push(ManifestError::Read { path, source });
+            Err(error) => {
+                findings.errors.push(error);
                 continue;
             }
         };
         let dependencies = match project.ecosystem().dependencies(&contents) {
             Ok(dependencies) => dependencies,
             Err(source) => {
-                findings.errors.push(ManifestError::Parse { path, source });
+                findings.errors.push(ManifestError::Parse {
+                    path: project.manifest().to_path_buf(),
+                    source,
+                });
                 continue;
             }
         };
@@ -104,7 +81,8 @@ mod tests {
     use crate::ecosystem::{Dependency, Ecosystem};
     use crate::project::Project;
 
-    use super::{ManifestError, ProjectDependencies, dedup, find_dependencies};
+    use super::{ProjectDependencies, dedup, find_dependencies};
+    use crate::project::ManifestError;
 
     fn project(ecosystem: Ecosystem, manifest: &Path) -> Project {
         Project::new(ecosystem, manifest.to_path_buf())

@@ -12,6 +12,7 @@ pub(crate) use cache::{Cache, CacheError, MAX_AGE};
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::error::Error;
 use std::io;
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -482,7 +483,7 @@ enum RegistryErrorKind {
         reason: SkipReason,
     },
     #[error("cannot parse registry index data")]
-    Index(#[source] serde_json::Error),
+    Index(#[source] Box<dyn Error + Send + Sync>),
 }
 
 impl RegistryError {
@@ -522,8 +523,9 @@ impl RegistryError {
         Self(RegistryErrorKind::Http(source))
     }
 
-    fn index(source: serde_json::Error) -> Self {
-        Self(RegistryErrorKind::Index(source))
+    /// An index body that the ecosystem's parser rejected.
+    fn index(source: impl Error + Send + Sync + 'static) -> Self {
+        Self(RegistryErrorKind::Index(Box::new(source)))
     }
 }
 

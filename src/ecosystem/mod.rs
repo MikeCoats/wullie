@@ -14,6 +14,7 @@ mod javascript;
 mod python;
 mod rust;
 
+use std::error::Error;
 use std::ffi::OsStr;
 
 use strum::{Display, EnumIter};
@@ -198,34 +199,27 @@ pub(crate) struct CompareError(CompareErrorKind);
 #[derive(Debug, thiserror::Error)]
 enum CompareErrorKind {
     #[error("invalid version requirement")]
-    InvalidRequirement(#[source] semver::Error),
-    #[error("invalid version requirement")]
-    InvalidPythonRequirement(#[source] pep440_rs::VersionSpecifiersParseError),
-    #[error("invalid version requirement")]
-    InvalidJavaScriptRequirement(#[source] nodejs_semver::SemverError),
+    InvalidRequirement(#[source] BoxError),
     #[error("no non-yanked release matches the requirement")]
     NoMatchingRelease,
 }
 
 impl CompareError {
-    pub(crate) fn invalid_requirement(source: semver::Error) -> Self {
-        Self(CompareErrorKind::InvalidRequirement(source))
-    }
-
-    pub(crate) fn invalid_python_requirement(
-        source: pep440_rs::VersionSpecifiersParseError,
-    ) -> Self {
-        Self(CompareErrorKind::InvalidPythonRequirement(source))
-    }
-
-    pub(crate) fn invalid_javascript_requirement(source: nodejs_semver::SemverError) -> Self {
-        Self(CompareErrorKind::InvalidJavaScriptRequirement(source))
+    /// A requirement that the ecosystem's version library rejected.
+    pub(crate) fn invalid_requirement(source: impl Error + Send + Sync + 'static) -> Self {
+        Self(CompareErrorKind::InvalidRequirement(Box::new(source)))
     }
 
     pub(crate) fn no_matching_release() -> Self {
         Self(CompareErrorKind::NoMatchingRelease)
     }
 }
+
+/// An error from an ecosystem's own parser or version library.
+///
+/// The shared errors hold it boxed, so each ecosystem can bring its own
+/// libraries without adding a variant here.
+type BoxError = Box<dyn Error + Send + Sync>;
 
 /// An error parsing a dependency manifest.
 #[derive(Debug, thiserror::Error)]
@@ -235,9 +229,7 @@ pub(crate) struct ParseError(ParseErrorKind);
 #[derive(Debug, thiserror::Error)]
 enum ParseErrorKind {
     #[error(transparent)]
-    Toml(toml_edit::TomlError),
-    #[error(transparent)]
-    Json(serde_json::Error),
+    Syntax(BoxError),
     #[error("`{field}` must be {expected}")]
     InvalidField {
         field: String,
@@ -248,12 +240,10 @@ enum ParseErrorKind {
 }
 
 impl ParseError {
-    pub(crate) fn toml(source: toml_edit::TomlError) -> Self {
-        Self(ParseErrorKind::Toml(source))
-    }
-
-    pub(crate) fn json(source: serde_json::Error) -> Self {
-        Self(ParseErrorKind::Json(source))
+    /// A manifest that the ecosystem's file-format parser rejected, shown as
+    /// that parser's own message.
+    pub(crate) fn syntax(source: impl Error + Send + Sync + 'static) -> Self {
+        Self(ParseErrorKind::Syntax(Box::new(source)))
     }
 
     pub(crate) fn invalid_field(field: impl Into<String>, expected: &'static str) -> Self {
@@ -517,7 +507,7 @@ mod tests {
         let inner = "[broken".parse::<toml_edit::DocumentMut>().unwrap_err();
         let display = inner.to_string();
         let source = StdError::source(&inner).map(ToString::to_string);
-        let error = ParseError::toml(inner);
+        let error = ParseError::syntax(inner);
 
         assert_eq!(error.to_string(), display);
         assert_eq!(StdError::source(&error).map(ToString::to_string), source);

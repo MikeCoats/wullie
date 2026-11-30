@@ -40,7 +40,7 @@ pub(super) fn outdated(
     let range = match Range::parse(requirement) {
         Ok(range) => range,
         Err(_) if is_dist_tag(requirement) => Range::any(),
-        Err(source) => return Err(CompareError::invalid_javascript_requirement(source)),
+        Err(source) => return Err(CompareError::invalid_requirement(source)),
     };
     let versions = super::published(releases, |version| Version::parse(version).ok());
     // npm ranges only match a pre-release when one of their comparators names
@@ -111,7 +111,7 @@ const FIELDS: &[&str] = &["dependencies", "devDependencies", "optionalDependenci
 /// Parses registry dependencies from the supported `package.json` fields.
 pub(super) fn dependencies(contents: &str) -> Result<Vec<Dependency>, ParseError> {
     let (_, contents) = split_bom(contents);
-    let document = serde_json::from_str::<PackageJson>(contents).map_err(ParseError::json)?;
+    let document = serde_json::from_str::<PackageJson>(contents).map_err(ParseError::syntax)?;
     let mut dependencies = Vec::new();
 
     for entries in [
@@ -147,7 +147,7 @@ pub(super) fn pin(contents: &str, updates: &[Update]) -> Result<String, ParseErr
         scanner.members(|scanner, name| {
             let (span, requirement) = scanner.value::<String>()?;
             if let Some(pinned) = pinned_requirement(&name, &requirement, updates) {
-                let pinned = serde_json::to_string(&pinned).map_err(ParseError::json)?;
+                let pinned = serde_json::to_string(&pinned).map_err(ParseError::syntax)?;
                 replacements.push((span, pinned));
             }
             Ok(())
@@ -221,7 +221,7 @@ impl<'a> Scanner<'a> {
         if self.eat(byte) {
             Ok(())
         } else {
-            Err(ParseError::json(serde_json::Error::custom(format!(
+            Err(ParseError::syntax(serde_json::Error::custom(format!(
                 "expected `{}` at byte {}",
                 char::from(byte),
                 self.position
@@ -237,8 +237,8 @@ impl<'a> Scanner<'a> {
             serde_json::Deserializer::from_str(&self.contents[start..]).into_iter::<T>();
         let value = stream
             .next()
-            .ok_or_else(|| ParseError::json(serde_json::Error::custom("expected a value")))?
-            .map_err(ParseError::json)?;
+            .ok_or_else(|| ParseError::syntax(serde_json::Error::custom("expected a value")))?
+            .map_err(ParseError::syntax)?;
         self.position = start + stream.byte_offset();
         Ok((start..self.position, value))
     }

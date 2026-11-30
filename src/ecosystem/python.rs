@@ -51,8 +51,7 @@ pub(super) fn outdated(
     let specifiers = if requirement.is_empty() {
         VersionSpecifiers::empty()
     } else {
-        VersionSpecifiers::from_str(requirement)
-            .map_err(CompareError::invalid_python_requirement)?
+        VersionSpecifiers::from_str(requirement).map_err(CompareError::invalid_requirement)?
     };
     let includes_prereleases = specifiers
         .iter()
@@ -66,7 +65,9 @@ pub(super) fn outdated(
 
 /// Parses Python dependency requirements from PEP 621 and PEP 735 tables.
 pub(super) fn dependencies(contents: &str) -> Result<Vec<Dependency>, ParseError> {
-    let document = contents.parse::<DocumentMut>().map_err(ParseError::toml)?;
+    let document = contents
+        .parse::<DocumentMut>()
+        .map_err(ParseError::syntax)?;
     let mut dependencies = Vec::new();
 
     let project = document
@@ -115,7 +116,9 @@ pub(super) fn dependencies(contents: &str) -> Result<Vec<Dependency>, ParseError
 
 /// Pins matching Python dependencies to their selected release versions.
 pub(super) fn pin(contents: &str, updates: &[Update]) -> Result<String, ParseError> {
-    let mut document = contents.parse::<DocumentMut>().map_err(ParseError::toml)?;
+    let mut document = contents
+        .parse::<DocumentMut>()
+        .map_err(ParseError::syntax)?;
 
     if let Some(project) = document
         .get_mut("project")

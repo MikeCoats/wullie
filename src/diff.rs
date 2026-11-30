@@ -5,36 +5,12 @@
 //! unified diff.
 
 use std::fmt::Write as _;
-use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path};
 
 use similar::TextDiff;
 
-use crate::ecosystem::ParseError;
+use crate::project::ManifestError;
 use crate::update::ProjectUpdates;
-
-/// Errors while reading or parsing a manifest for diff generation.
-#[derive(Debug, thiserror::Error)]
-pub(crate) enum DiffError {
-    /// A manifest could not be read.
-    #[error("cannot read manifest {path}")]
-    Read {
-        /// The manifest path.
-        path: PathBuf,
-        /// The underlying I/O error.
-        #[source]
-        source: io::Error,
-    },
-    /// A manifest could not be parsed for rewriting.
-    #[error("cannot parse manifest {path}")]
-    Parse {
-        /// The manifest path.
-        path: PathBuf,
-        /// The parsing error.
-        #[source]
-        source: ParseError,
-    },
-}
 
 /// The combined unified diff and errors encountered while producing it.
 #[derive(Debug, Default)]
@@ -42,7 +18,7 @@ pub(crate) struct DiffFindings {
     /// Unified diff text for every changed manifest.
     pub diff: String,
     /// Per-project failures; other diffs are still generated.
-    pub errors: Vec<DiffError>,
+    pub errors: Vec<ManifestError>,
 }
 
 /// Generates unified diffs for changed manifests, using paths relative to `root`.
@@ -55,11 +31,8 @@ pub(crate) fn manifest_diffs(root: &Path, projects: &[ProjectUpdates]) -> DiffFi
         let manifest = project_updates.project.manifest();
         let contents = match project_updates.project.read_manifest() {
             Ok(contents) => contents,
-            Err(source) => {
-                findings.errors.push(DiffError::Read {
-                    path: manifest.to_path_buf(),
-                    source,
-                });
+            Err(error) => {
+                findings.errors.push(error);
                 continue;
             }
         };
@@ -70,7 +43,7 @@ pub(crate) fn manifest_diffs(root: &Path, projects: &[ProjectUpdates]) -> DiffFi
         {
             Ok(pinned) => pinned,
             Err(source) => {
-                findings.errors.push(DiffError::Parse {
+                findings.errors.push(ManifestError::Parse {
                     path: manifest.to_path_buf(),
                     source,
                 });
@@ -181,7 +154,8 @@ mod tests {
     use crate::project::Project;
     use crate::update::ProjectUpdates;
 
-    use super::{DiffError, header_name, manifest_diffs, unified_diff};
+    use super::{header_name, manifest_diffs, unified_diff};
+    use crate::project::ManifestError;
 
     fn project(ecosystem: Ecosystem, manifest: &Path) -> Project {
         Project::new(ecosystem, manifest.to_path_buf())
@@ -424,7 +398,7 @@ mod tests {
 
         assert!(matches!(
             findings.errors.as_slice(),
-            [DiffError::Read { path, .. }] if path == &manifest
+            [ManifestError::Read { path, .. }] if path == &manifest
         ));
     }
 
@@ -438,7 +412,7 @@ mod tests {
 
         assert!(matches!(
             findings.errors.as_slice(),
-            [DiffError::Parse { path, .. }] if path == &manifest
+            [ManifestError::Parse { path, .. }] if path == &manifest
         ));
     }
 }

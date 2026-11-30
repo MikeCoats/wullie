@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use strum::IntoEnumIterator;
 
-use crate::ecosystem::Ecosystem;
+use crate::ecosystem::{Ecosystem, ParseError};
 use crate::walk::{self, WalkError};
 
 /// The result of searching a directory tree for projects.
@@ -83,9 +83,35 @@ impl Project {
     }
 
     /// Reads the manifest, refusing one larger than [`MAX_MANIFEST_SIZE`].
-    pub(crate) fn read_manifest(&self) -> io::Result<String> {
-        read_limited(&self.manifest, MAX_MANIFEST_SIZE)
+    pub(crate) fn read_manifest(&self) -> Result<String, ManifestError> {
+        read_limited(&self.manifest, MAX_MANIFEST_SIZE).map_err(|source| ManifestError::Read {
+            path: self.manifest.clone(),
+            source,
+        })
     }
+}
+
+/// An error reading or parsing a project manifest.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum ManifestError {
+    /// A project manifest could not be read.
+    #[error("cannot read {}", path.display())]
+    Read {
+        /// The manifest that could not be read.
+        path: PathBuf,
+        /// The underlying I/O error.
+        #[source]
+        source: io::Error,
+    },
+    /// A project manifest could not be parsed.
+    #[error("cannot parse {}", path.display())]
+    Parse {
+        /// The manifest that could not be parsed.
+        path: PathBuf,
+        /// The underlying parse error.
+        #[source]
+        source: ParseError,
+    },
 }
 
 /// The largest manifest Wullie reads, 16 MiB.
