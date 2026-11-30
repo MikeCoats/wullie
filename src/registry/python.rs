@@ -7,7 +7,7 @@ use std::str::FromStr;
 use pep440_rs::Version;
 use serde::Deserialize;
 
-use crate::project::Ecosystem;
+use crate::ecosystem::Ecosystem;
 
 use super::{RegistryError, Release};
 

@@ -178,7 +178,8 @@ mod tests {
     use tempfile::TempDir;
 
     use crate::dependency::Dependency;
-    use crate::project::{Ecosystem, Project};
+    use crate::ecosystem::Ecosystem;
+    use crate::project::Project;
     use crate::update::{Outdated, ProjectUpdates, Update};
 
     use super::{DiffError, header_name, manifest_diffs, unified_diff};

@@ -52,7 +52,7 @@ const MAX_WAIT: Duration = Duration::from_secs(10);
 /// can't overflow when added to the current time.
 const MAX_RETRY_AFTER: Duration = Duration::from_hours(24);
 
-use crate::project::Ecosystem;
+use crate::ecosystem::Ecosystem;
 
 /// A published release and whether its registry has yanked it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -548,7 +548,7 @@ mod tests {
 
     use tempfile::TempDir;
 
-    use crate::project::Ecosystem;
+    use crate::ecosystem::Ecosystem;
 
     use super::{
         Cache, HttpRegistry, MAX_AGE, MAX_RETRY_AFTER, READ_TIMEOUT, Registry, Release, SkipReason,

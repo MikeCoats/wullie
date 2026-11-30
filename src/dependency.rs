@@ -161,7 +161,8 @@ mod tests {
 
     use tempfile::TempDir;
 
-    use crate::project::{Ecosystem, Project};
+    use crate::ecosystem::Ecosystem;
+    use crate::project::Project;
 
     use super::{
         Dependency, ManifestError, ParseError, ProjectDependencies, dedup, find_dependencies,

@@ -16,6 +16,7 @@
 
 mod dependency;
 mod diff;
+mod ecosystem;
 mod project;
 mod registry;
 mod update;

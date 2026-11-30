@@ -42,7 +42,7 @@ pub(super) fn index_path(name: &str) -> Result<String, RegistryError> {
         return Err(RegistryError::invalid_name());
     }
     // Valid names are ASCII, so byte slicing is safe.
-    let name = crate::project::Ecosystem::Rust.normalize_name(name);
+    let name = crate::ecosystem::Ecosystem::Rust.normalize_name(name);
     Ok(match name.len() {
         1 => format!("1/{name}"),
         2 => format!("2/{name}"),

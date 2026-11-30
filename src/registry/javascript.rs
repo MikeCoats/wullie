@@ -4,7 +4,7 @@
 use indexmap::IndexMap;
 use serde::Deserialize;
 
-use crate::project::Ecosystem;
+use crate::ecosystem::Ecosystem;
 
 use super::{RegistryError, Release};
 

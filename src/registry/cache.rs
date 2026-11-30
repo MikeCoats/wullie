@@ -13,7 +13,7 @@ use std::time::Duration;
 use etcetera::{AppStrategy, AppStrategyArgs};
 use strum::IntoEnumIterator;
 
-use crate::project::Ecosystem;
+use crate::ecosystem::Ecosystem;
 
 /// A cache entry could not be written.
 #[derive(Debug, thiserror::Error)]

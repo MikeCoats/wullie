@@ -8,7 +8,8 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use crate::dependency::{Dependency, ProjectDependencies};
-use crate::project::{Ecosystem, Project};
+use crate::ecosystem::Ecosystem;
+use crate::project::Project;
 use crate::registry::{Registry, RegistryError, Release, SkipReason};
 
 /// The lowest matching and newest release when a requirement is out of date.
@@ -269,7 +270,8 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use crate::dependency::{Dependency, ProjectDependencies};
-    use crate::project::{Ecosystem, Project};
+    use crate::ecosystem::Ecosystem;
+    use crate::project::Project;
     use crate::registry::{Registry, RegistryError, Release, SkipReason};
 
     use super::{Outdated, ProjectUpdates, Update, UpdateError, find_updates};
